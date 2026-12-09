@@ -1,0 +1,38 @@
+# ВНИМАНИЕ: это workflow GitHub Actions, а НЕ формат LTW.
+# Формата build.yml для LTW (Large Thin Wrapper) я не нашёл, поля не выдумывал.
+# Использование: положите RTX-Lighting.zip и этот файл в корень репозитория
+# как .github/workflows/build.yml, затем запустите workflow вручную.
+name: build-rtx-lighting
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Unzip
+        run: |
+          mkdir -p work
+          unzip -q RTX-Lighting.zip -d work
+
+      - name: Build
+        run: |
+          ROOT="$(dirname "$(find work -maxdepth 3 -name gradlew | head -n1)")"
+          echo "Project root: $ROOT"
+          cd "$ROOT"
+          chmod +x gradlew
+          ./gradlew build
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp build/libs/*.jar "$GITHUB_WORKSPACE/out/"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rtx-lighting-jar
+          path: out/*.jar
