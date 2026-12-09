@@ -14,7 +14,9 @@ public final class MinePhoneScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
+        // Do not call Screen.renderBackground here: in modern Minecraft it applies
+        // the menu background blur. MinePhone must stay crisp over the live world.
+        context.fill(0, 0, this.width, this.height, 0x30000000);
 
         float progress = Math.min(1.0F, (System.nanoTime() - openedAtNanos) / (float) OPEN_ANIMATION_NS);
         float eased = 1.0F - (float) Math.pow(1.0F - progress, 3.0F);
