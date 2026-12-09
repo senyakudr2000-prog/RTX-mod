@@ -1,10 +1,13 @@
-name: Build RTX Lighting
+name: Build MinePhone
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "RTX-Lighting.zip"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
+      - "src/**"
       - ".github/workflows/build.yml"
 
 permissions:
@@ -24,53 +27,26 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Check archive
-        run: |
-          test -f RTX-Lighting.zip
-          unzip -t RTX-Lighting.zip
-          mkdir -p work
-          unzip -q RTX-Lighting.zip -d work
-          echo "Archive contents:"
-          find work -maxdepth 4 -type f | sort | head -200
-
-      - name: Locate Gradle project
-        id: project
-        shell: bash
-        run: |
-          WRAPPER="$(find work -type f -name gradlew -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "::error::gradlew was not found inside RTX-Lighting.zip"
-            exit 1
-          fi
-          ROOT="$(dirname "$WRAPPER")"
-          if [ ! -f "$ROOT/build.gradle" ] && [ ! -f "$ROOT/build.gradle.kts" ]; then
-            echo "::error::Gradle build file was not found beside gradlew"
-            exit 1
-          fi
-          echo "root=$ROOT" >> "$GITHUB_OUTPUT"
-          echo "Project root: $ROOT"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
 
       - name: Build mod
-        working-directory: ${{ steps.project.outputs.root }}
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon clean build
+        run: gradle --no-daemon clean build
 
       - name: Verify JAR
         shell: bash
         run: |
           mkdir -p out
-          find "${{ steps.project.outputs.root }}/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} out/ \;
-          if [ -z "$(find out -maxdepth 1 -type f -name '*.jar' -print -quit)" ]; then
-            echo "::error::Build completed but no mod JAR was produced"
-            exit 1
-          fi
+          find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} out/ \;
+          test -n "$(find out -maxdepth 1 -type f -name '*.jar' -print -quit)"
           ls -lh out/
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: RTX-Lighting-JAR
+          name: MinePhone-Fabric-1.21.1
           path: out/*.jar
           if-no-files-found: error
           retention-days: 14
