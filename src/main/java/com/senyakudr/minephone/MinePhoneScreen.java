@@ -5,6 +5,9 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
 public final class MinePhoneScreen extends Screen {
+    private static final long OPEN_ANIMATION_NS = 480_000_000L;
+    private final long openedAtNanos = System.nanoTime();
+
     public MinePhoneScreen() {
         super(Text.literal("MinePhone"));
     }
@@ -13,37 +16,83 @@ public final class MinePhoneScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         this.renderBackground(context, mouseX, mouseY, delta);
 
+        float progress = Math.min(1.0F, (System.nanoTime() - openedAtNanos) / (float) OPEN_ANIMATION_NS);
+        float eased = 1.0F - (float) Math.pow(1.0F - progress, 3.0F);
+
         int phoneWidth = 230;
         int phoneHeight = 330;
-        int left = (this.width - phoneWidth) / 2;
-        int top = (this.height - phoneHeight) / 2;
+        int targetLeft = (this.width - phoneWidth) / 2;
+        int targetTop = (this.height - phoneHeight) / 2;
 
-        context.fill(left - 5, top - 5, left + phoneWidth + 5, top + phoneHeight + 5, 0xFF17191D);
-        context.fill(left, top, left + phoneWidth, top + phoneHeight, 0xFF252A30);
-        context.fill(left + 8, top + 8, left + phoneWidth - 8, top + phoneHeight - 8, 0xFF384A35);
+        if (progress < 1.0F) {
+            // The compact phone starts near the player's left hand, then flies
+            // toward its final on-screen position and unfolds.
+            int startX = (int) (this.width * 0.12F);
+            int startY = (int) (this.height * 0.73F);
+            int currentWidth = Math.round(42 + (phoneWidth - 42) * eased);
+            int currentHeight = Math.round(62 + (phoneHeight - 62) * eased);
+            int currentX = Math.round(startX + (targetLeft - startX) * eased);
+            int currentY = Math.round(startY + (targetTop - startY) * eased);
 
-        context.drawCenteredTextWithShadow(this.textRenderer, "MINEPHONE", this.width / 2, top + 22, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer, "Приложения", this.width / 2, top + 48, 0xFFE6E6E6);
+            drawPhoneBody(context, currentX, currentY, currentWidth, currentHeight);
+            if (progress > 0.55F) {
+                int inset = Math.max(3, Math.round(8 * eased));
+                context.fill(currentX + inset, currentY + inset,
+                        currentX + currentWidth - inset, currentY + currentHeight - inset,
+                        0xFF263B2B);
+            }
+            return;
+        }
 
-        String[] apps = {"Biscord", "Block Puzzle", "Snake", "Gallery", "Notes", "Settings"};
+        drawPhoneBody(context, targetLeft, targetTop, phoneWidth, phoneHeight);
+        drawHomeScreen(context, targetLeft, targetTop, phoneWidth, phoneHeight, mouseX, mouseY);
+        super.render(context, mouseX, mouseY, delta);
+    }
+
+    private void drawPhoneBody(DrawContext context, int left, int top, int width, int height) {
+        context.fill(left - 4, top - 4, left + width + 4, top + height + 4, 0xFF080A0C);
+        context.fill(left - 2, top - 2, left + width + 2, top + height + 2, 0xFF626A70);
+        context.fill(left, top, left + width, top + height, 0xFF171B1F);
+        context.fill(left + 6, top + 6, left + width - 6, top + height - 6, 0xFF263B2B);
+        if (width > 100 && height > 150) {
+            context.fill(left + width / 2 - 20, top + 8, left + width / 2 + 20, top + 12, 0xFF101416);
+        }
+    }
+
+    private void drawHomeScreen(DrawContext context, int left, int top, int phoneWidth,
+                                int phoneHeight, int mouseX, int mouseY) {
+        drawText(context, "MINEPHONE", this.width / 2, top + 24, 0xFFFFFFFF);
+        drawText(context, "Приложения", this.width / 2, top + 49, 0xFFE6EBDD);
+
+        String[] apps = {"Biscord", "Block Tetris", "Block 2048", "Block Snake",
+                "Gallery", "Calculator", "Notes", "Clock", "Settings"};
         int tileWidth = 94;
-        int tileHeight = 55;
-        int gap = 10;
+        int tileHeight = 48;
+        int gap = 8;
         int startX = left + 11;
-        int startY = top + 78;
+        int startY = top + 75;
 
         for (int i = 0; i < apps.length; i++) {
             int column = i % 2;
             int row = i / 2;
             int x = startX + column * (tileWidth + gap);
             int y = startY + row * (tileHeight + gap);
-            context.fill(x, y, x + tileWidth, y + tileHeight, 0xFF59634B);
-            context.fill(x + 2, y + 2, x + tileWidth - 2, y + tileHeight - 2, 0xFF77845E);
-            context.drawCenteredTextWithShadow(this.textRenderer, apps[i], x + tileWidth / 2, y + 23, 0xFFFFFFFF);
+            int right = x + tileWidth;
+            int bottom = y + tileHeight;
+
+            context.fill(x, y, right, bottom, 0xFF17251B);
+            context.fill(x + 2, y + 2, right - 2, bottom - 2, 0xFF536B43);
+            context.fill(x + 5, y + 5, x + 17, y + 17, 0xFF9BAF70);
+            context.fill(x + 7, y + 7, x + 15, y + 15, 0xFFC6D99A);
+            drawText(context, apps[i], x + tileWidth / 2 + 5, y + 21, 0xFFFFFFFF);
         }
 
-        context.drawCenteredTextWithShadow(this.textRenderer, "P — открыть телефон", this.width / 2, top + phoneHeight - 24, 0xFFCCCCCC);
-        super.render(context, mouseX, mouseY, delta);
+        drawText(context, "P — закрыть телефон", this.width / 2, top + phoneHeight - 22, 0xFFD4DDCE);
+    }
+
+    private void drawText(DrawContext context, String value, int centerX, int y, int color) {
+        context.drawText(this.textRenderer, value,
+                centerX - this.textRenderer.getWidth(value) / 2, y, color, false);
     }
 
     @Override
