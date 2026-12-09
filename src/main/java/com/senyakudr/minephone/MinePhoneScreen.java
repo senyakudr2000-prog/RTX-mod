@@ -12,10 +12,18 @@ public final class MinePhoneScreen extends Screen {
         super(Text.literal("MinePhone"));
     }
 
+    // The vanilla screen background applies the menu blur shader.
+    // MinePhone draws its own overlay, so do not invoke that shader.
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        // Intentionally empty.
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Do not call Screen.renderBackground here: in modern Minecraft it applies
-        // the menu background blur. MinePhone must stay crisp over the live world.
+        // Render Screen first. The phone is drawn afterward so no later
+        // background pass can blur the phone itself.
+        super.render(context, mouseX, mouseY, delta);
         context.fill(0, 0, this.width, this.height, 0x30000000);
 
         float progress = Math.min(1.0F, (System.nanoTime() - openedAtNanos) / (float) OPEN_ANIMATION_NS);
@@ -27,8 +35,7 @@ public final class MinePhoneScreen extends Screen {
         int targetTop = (this.height - phoneHeight) / 2;
 
         if (progress < 1.0F) {
-            // The compact phone starts near the player's left hand, then flies
-            // toward its final on-screen position and unfolds.
+            // UI approximation of the phone flying out from the left-hand area.
             int startX = (int) (this.width * 0.12F);
             int startY = (int) (this.height * 0.73F);
             int currentWidth = Math.round(42 + (phoneWidth - 42) * eased);
@@ -47,8 +54,7 @@ public final class MinePhoneScreen extends Screen {
         }
 
         drawPhoneBody(context, targetLeft, targetTop, phoneWidth, phoneHeight);
-        drawHomeScreen(context, targetLeft, targetTop, phoneWidth, phoneHeight, mouseX, mouseY);
-        super.render(context, mouseX, mouseY, delta);
+        drawHomeScreen(context, targetLeft, targetTop, phoneWidth, phoneHeight);
     }
 
     private void drawPhoneBody(DrawContext context, int left, int top, int width, int height) {
@@ -61,10 +67,10 @@ public final class MinePhoneScreen extends Screen {
         }
     }
 
-    private void drawHomeScreen(DrawContext context, int left, int top, int phoneWidth,
-                                int phoneHeight, int mouseX, int mouseY) {
-        drawText(context, "MINEPHONE", this.width / 2, top + 24, 0xFFFFFFFF);
-        drawText(context, "Приложения", this.width / 2, top + 49, 0xFFE6EBDD);
+    private void drawHomeScreen(DrawContext context, int left, int top, int phoneWidth, int phoneHeight) {
+        int centerX = left + phoneWidth / 2;
+        drawText(context, "MINEPHONE", centerX, top + 24, 0xFFFFFFFF);
+        drawText(context, "Приложения", centerX, top + 49, 0xFFE6EBDD);
 
         String[] apps = {"Biscord", "Block Tetris", "Block 2048", "Block Snake",
                 "Gallery", "Calculator", "Notes", "Clock", "Settings"};
@@ -89,7 +95,7 @@ public final class MinePhoneScreen extends Screen {
             drawText(context, apps[i], x + tileWidth / 2 + 5, y + 21, 0xFFFFFFFF);
         }
 
-        drawText(context, "P — закрыть телефон", this.width / 2, top + phoneHeight - 22, 0xFFD4DDCE);
+        drawText(context, "P — закрыть телефон", centerX, top + phoneHeight - 22, 0xFFD4DDCE);
     }
 
     private void drawText(DrawContext context, String value, int centerX, int y, int color) {
