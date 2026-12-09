@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "minephone",
+  "version": "${version}",
+  "name": "MinePhone",
+  "description": "A Minecraft-styled in-game smartphone and app suite.",
+  "authors": ["senyakudr2000-prog"],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.senyakudr.minephone.MinePhoneClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.5",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
